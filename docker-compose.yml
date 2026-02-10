@@ -1,0 +1,78 @@
+services:
+  discovery:
+    build: ./Discovery
+    container_name: discovery
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8761/actuator/health"]
+      interval: 10s
+
+  config:
+    build: ./Config
+    container_name: config
+    ports:
+      - "9999:9999"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9999/actuator/health"]
+      interval: 10s
+    environment:
+      - EUREKA_SERVER_URL=http://discovery:8761/eureka/
+    depends_on:
+      discovery:
+        condition: service_healthy
+  gateway:
+    build: ./gateway
+    container_name: gateway
+    ports:
+      - "8080:8080"
+    expose:
+      - "8080"
+    environment:
+      - EUREKA_SERVER_URL=http://discovery:8761/eureka/
+      - CONFIG_SERVER_URL=http://config:9999/
+    depends_on:
+      config:
+        condition: service_healthy
+  reservation:
+    build: ./Reservation
+    container_name: reservation
+    ports:
+      - "1001:1001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:1001/actuator/health"]
+      interval: 10s
+    environment:
+      - CONFIG_SERVER_URL=http://config:9999/
+      - EUREKA_SERVER_URL=http://discovery:8761/eureka/
+    depends_on:
+      config:
+        condition: service_healthy
+  evenement:
+    build: ./Evenement
+    container_name: evenement
+    ports:
+      - "1002:1002"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:1002/actuator/health"]
+      interval: 10s
+    environment:
+      - CONFIG_SERVER_URL=http://config:9999/
+      - EUREKA_SERVER_URL=http://discovery:8761/eureka/
+    depends_on:
+      reservation:
+        condition: service_healthy
+  inscription:
+    build: ./Inscription
+    container_name: inscription
+    ports:
+      - "1003:1003"
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:1003/actuator/health" ]
+      interval: 10s
+    environment:
+      - CONFIG_SERVER_URL=http://config:9999/
+      - EUREKA_SERVER_URL=http://discovery:8761/eureka/
+    depends_on:
+      evenement:
+        condition: service_healthy
